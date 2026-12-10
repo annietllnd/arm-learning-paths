@@ -94,12 +94,16 @@ Retain the backup and hash. Use a new output workspace for another board instead
 
 ## Stage and sign the aligned firmware
 
-Use the shared MRAM preparation helper from the patch package downloaded during setup.
+Download the [MRAM preparation helper](../prepare_mram_programming.py) to `$ALIF_WORK`. Check its SHA256 using `shasum -a 256`; require:
+
+```output
+3aab6ca07ae2249609bcfc342c4aa2d17560d3fe99441f6cab2fef8c5bdd5614
+```
 
 Use the known working application JSON for this A0 board as `ALIF_APP_CONFIG`. The standard template is `build/config/app-cpu-stubs.json`; use it only after confirming its device configuration and companion images match the board. Preserve all AP/HE entries, signing settings, clocks, and referenced binaries. Create a separate HP configuration and stage the firmware before signing:
 
 ```bash
-export MRAM_HELPER="$CODE_EXAMPLES_PACKAGE/tools/prepare_mram_programming.py"
+export MRAM_HELPER="$ALIF_WORK/prepare_mram_programming.py"
 export ALIF_APP_CONFIG="${ALIF_APP_CONFIG:-$ALIF_SE_TOOLS_DIR/build/config/app-cpu-stubs.json}"
 test -s "$ALIF_APP_CONFIG"
 test -x "$ALIF_SE_TOOLS_DIR/app-gen-toc"

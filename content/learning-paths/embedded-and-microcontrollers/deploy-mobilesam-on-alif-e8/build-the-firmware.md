@@ -7,7 +7,7 @@ layout: learningpathall
 
 ## Build the camera and UART application
 
-The explicit headless configuration below captures camera frames, executes MobileSAM, selects masks, and reports progress through UART4. `CONFIG_MOBILESAM_DISPLAY=n` leaves CDC, DSI, and the panel disabled; the camera route stays selected after initialization. Build with the pinned Alif SDK and the matching PTE/metadata pair:
+The default build captures camera frames, executes MobileSAM, selects masks, and reports progress through UART4. `CONFIG_MOBILESAM_DISPLAY=n` leaves CDC, DSI, and the panel disabled; the camera route stays selected after initialization. Build with the pinned Alif SDK and the matching PTE/metadata pair:
 
 ```bash
 cd "$EXECUTORCH_ROOT"
@@ -18,8 +18,6 @@ west build \
   "$EXECUTORCH_ROOT/zephyr/samples/mobilesam-ethosu" -- \
   -DZEPHYR_EXTRA_MODULES="$EXECUTORCH_ROOT;$SDK_ALIF" \
   -DSDK_ALIF="$SDK_ALIF" \
-  -DEXTRA_CONF_FILE="$EXECUTORCH_ROOT/zephyr/samples/mobilesam-ethosu/headless.conf" \
-  -DEXTRA_DTC_OVERLAY_FILE="$EXECUTORCH_ROOT/zephyr/samples/mobilesam-ethosu/boards/headless.overlay" \
   -DET_PTE_FILE_PATH="$MOBILE_SAM_OUTPUT/mobilesam_live_384_grid4_multimask.pte" \
   -DMODEL_METADATA_PATH="$MOBILE_SAM_OUTPUT/mobilesam_live_384_grid4_multimask.json" \
   -DPython3_EXECUTABLE="$(command -v python)"
