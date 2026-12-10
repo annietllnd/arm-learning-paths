@@ -13,11 +13,9 @@ Use an Apple silicon Mac. The pinned Arm setup and Python installer do not suppo
 The supplied sample patch uses released PyTorch and TorchAO packages by default. Install the exporter from this source checkout so it matches the ExecuTorch runtime used to build the firmware.
 {{% /notice %}}
 
-## Set up the MobileSAM sample source
+## Choose a workspace
 
-The live-camera application uses int8 I/O, independent prompts, camera capture, and UART reporting. The display is disabled by default; a separate configuration enables an experimental dashboard. Download the [sample patch](../mobilesam-alif-e8.patch), then apply it to the matching public upstream base.
-
-Choose a new workspace and the installed Zephyr SDK path:
+Choose a new workspace and set your installed Zephyr SDK path:
 
 ```bash
 export ALIF_WORK="$HOME/mobilesam-alif-e8"
@@ -28,59 +26,66 @@ export ZEPHYR_SDK_INSTALL_DIR=/absolute/path/to/zephyr-sdk-0.17.0
 export ZEPHYR_TOOLCHAIN_VARIANT=zephyr
 export MOBILE_SAM_OUTPUT="$ALIF_WORK/model-and-builds"
 export MOBILE_SAM_SOURCE="$MOBILE_SAM_OUTPUT/mobile-sam/source"
-
 mkdir -p "$ALIF_WORK" "$MOBILE_SAM_OUTPUT"
 ```
 
-Save the downloaded patch as `$ALIF_WORK/mobilesam-alif-e8.patch`. Check its SHA256 with `shasum -a 256`; the expected value is:
+## Download the patch package and upstream sources
 
-```output
-e49e11ce7becf49d4b58f3618f97f38e8bdbc8e31dd43f441fbde75e84a794ec
+Download the [patch package](https://gitlab.arm.com/learning-code-examples/code-examples/-/tree/489e2a0693f6159ea19cd46e9229c3b752389652/learning-paths/embedded-and-microcontrollers/alif-e8-executorch-examples). It contains the changes to apply locally, the importer, and a shared programming helper. `PATCH-MANIFEST.json` lists the upstream versions and every added or modified file.
+
+```bash
+export CODE_EXAMPLES_REVISION=489e2a0693f6159ea19cd46e9229c3b752389652
+export CODE_EXAMPLES_PATH=learning-paths/embedded-and-microcontrollers/alif-e8-executorch-examples
+export ADAFRUIT_GFX="$ALIF_WORK/Adafruit-GFX-Library"
+mkdir -p "$ALIF_WORK/code-examples"
+curl --fail --location \
+  "https://gitlab.arm.com/learning-code-examples/code-examples/-/archive/$CODE_EXAMPLES_REVISION/code-examples-$CODE_EXAMPLES_REVISION.tar.gz?path=$CODE_EXAMPLES_PATH" \
+  --output "$ALIF_WORK/code-examples.tar.gz"
+tar -xzf "$ALIF_WORK/code-examples.tar.gz" \
+  -C "$ALIF_WORK/code-examples" --strip-components=1
+export CODE_EXAMPLES_PACKAGE="$ALIF_WORK/code-examples/$CODE_EXAMPLES_PATH"
 ```
 
-Clone ExecuTorch and apply the patch to the pinned base:
+Clone each supplier repository at the matching revision:
 
 ```bash
 git clone https://github.com/pytorch/executorch.git "$EXECUTORCH_ROOT"
-cd "$EXECUTORCH_ROOT"
-git checkout --detach baafd7e8eaa4ed7f7e1cacaa42db6ae16f247b2d
-git apply --check "$ALIF_WORK/mobilesam-alif-e8.patch"
-git apply "$ALIF_WORK/mobilesam-alif-e8.patch"
-git submodule update --init --recursive
+git -C "$EXECUTORCH_ROOT" checkout --detach baafd7e8eaa4ed7f7e1cacaa42db6ae16f247b2d
+git clone https://github.com/alifsemi/zephyr_alif.git "$ZEPHYR_BASE"
+git -C "$ZEPHYR_BASE" checkout --detach f002a4d8499c35fc70ec4d5324faa7b01c152c72
+git clone https://github.com/alifsemi/sdk-alif.git "$SDK_ALIF"
+git -C "$SDK_ALIF" checkout --detach 1db82c9d0cc594e2b548a13699e8a4157e6dcd4c
+git clone https://github.com/adafruit/Adafruit-GFX-Library.git "$ADAFRUIT_GFX"
+git -C "$ADAFRUIT_GFX" checkout --detach 8cbe21c0a08d4d55af1784dd9411acd17fce2b76
 ```
 
-The patch starts from the live-camera sample at revision `488e4fe96d97af1189d66916477fb017b52a2245`, uses released CPU dependencies, and stages the Ethos-U headers from the pinned Zephyr driver's own module. Its default `CONFIG_MOBILESAM_DISPLAY=n` excludes display initialization and keeps the MIPI route on the camera. It removes a misleading checksum log; the writer's CRC and flash readback provide the model-integrity checks. Applying the patch leaves local modifications on the pinned upstream base. Installation and the public-image export passed with the released dependencies. The validation lesson records the exact firmware tested, integer-reference agreement, and the failed original strict PT2E comparison.
-
-## Pin the vendor repositories
-
-Clone the vendor repositories into the new workspace and select the tested revisions:
+Check the package hashes, upstream revisions, font source, and patch applicability before making local changes:
 
 ```bash
-git clone https://github.com/alifsemi/zephyr_alif.git "$ZEPHYR_BASE"
-git -C "$ZEPHYR_BASE" checkout --detach \
-  f002a4d8499c35fc70ec4d5324faa7b01c152c72
-
-git clone https://github.com/alifsemi/sdk-alif.git "$SDK_ALIF"
-git -C "$SDK_ALIF" checkout --detach \
-  1db82c9d0cc594e2b548a13699e8a4157e6dcd4c
+python3.12 "$CODE_EXAMPLES_PACKAGE/install_sources.py" mobilesam \
+  --executorch-root "$EXECUTORCH_ROOT" \
+  --zephyr-base "$ZEPHYR_BASE" --sdk-alif "$SDK_ALIF" \
+  --adafruit-gfx "$ADAFRUIT_GFX"
 ```
 
-The application also requires the [camera and display driver patch](../alif-e8-camera-display.patch) for this exact vendor revision. Save it as `$ALIF_WORK/alif-e8-camera-display.patch`. Its SHA256 is:
+The output ends with:
 
 ```output
-8bf1b9a9a6bcd4bafe854ead8645eb1f6370d67b56b6aa2bdd5395e0d8ee3961
+No files changed. Repeat with --apply to install the source.
 ```
 
-Apply it before building:
+Apply the checked patches locally, then initialize the ExecuTorch submodules:
 
 ```bash
-git -C "$ZEPHYR_BASE" apply --check "$ALIF_WORK/alif-e8-camera-display.patch"
-git -C "$ZEPHYR_BASE" apply "$ALIF_WORK/alif-e8-camera-display.patch"
+python3.12 "$CODE_EXAMPLES_PACKAGE/install_sources.py" mobilesam \
+  --executorch-root "$EXECUTORCH_ROOT" \
+  --zephyr-base "$ZEPHYR_BASE" --sdk-alif "$SDK_ALIF" \
+  --adafruit-gfx "$ADAFRUIT_GFX" --apply
+git -C "$EXECUTORCH_ROOT" submodule update --init --recursive
+export MRAM_HELPER="$CODE_EXAMPLES_PACKAGE/tools/prepare_mram_programming.py"
 ```
 
-The camera changes arm the receiver before starting the upstream sensor, publish completed frames only after the pipeline stops, and reset the idle CSI IPI at stream start. The patch also supplies frame-boundary display suspension for the optional dashboard. The default build does not enable that display path. Dashboard runs retained DSI error reports despite visibly advancing frames; enabling the extension requires accepting and investigating that known limitation. Peripheral error reporting remains enabled.
-
-The original validated build used Zephyr 4.1.0, Zephyr SDK 0.17.0, Python 3.12.13, west 1.5.0, and J-Link Commander 9.66. Install the SDK and vendor tools for your host before continuing. Use macOS on Apple silicon, matching the validated host.
+The patches add the application and OSPI writer to the ExecuTorch checkout and pin the vendor `west.yml` before `west update`. MobileSAM also patches the exporter and Alif camera/display drivers. The importer generates the font header from the separate Adafruit checkout and retains its license in the application directory. It does not build or program firmware. Use fresh checkouts for another import.
 
 ## Establish the Python and Arm tools
 
@@ -114,7 +119,7 @@ python -m pip freeze > "$MOBILE_SAM_OUTPUT/python-requirements.txt"
 cd "$EXECUTORCH_ROOT"
 ```
 
-`--active-only` freezes the active projects selected by this manifest; unused optional projects do not need to be cloned. Run `west init` only for a new workspace. If resuming an existing workspace, verify its manifest and revisions instead of initializing again. The vendor manifest includes moving references, including LVGL's `generic-arm-cortex-m-flagging` branch and imported debug metadata on `main`. Pinning `zephyr_alif` alone therefore does not freeze every west dependency. The clean vendor bootstrap completed all 58 active projects, and its frozen manifest was used for an independent firmware build with the public calibration model. Preserve the manifest generated above and your resolved Python dependencies with your validation results.
+`--active-only` freezes the active projects selected by this manifest; unused optional projects do not need to be cloned. Run `west init` only for a new workspace. If resuming an existing workspace, verify its manifest and revisions instead of initializing again. The importer has already patched the vendor manifest to pin all 58 active projects. The clean vendor bootstrap completed all 58 active projects, and its frozen manifest was used for an independent firmware build with the public calibration model. Preserve the manifest generated above and your resolved Python dependencies with your validation results.
 
 ## Prepare board programming and debug access
 

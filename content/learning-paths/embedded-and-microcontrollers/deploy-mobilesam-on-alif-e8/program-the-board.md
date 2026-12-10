@@ -13,18 +13,13 @@ Writer installation, fresh MRAM readback, reset-pin boot, and the complete publi
 
 Retain data you need from application MRAM and the model's OSPI region before replacing them. Close other debugger sessions. SW4 selects the UART bridge, not SWD: use UART4 for the HP console or SEUART for SETOOLS ISP. Installed SETOOLS rejects `Interface=jtag`, and the pinned `west flash` runner uses ISP; neither command selects the SWD procedure below.
 
-## Build the writer and download the preparation helper
+## Build the patched writer
 
-Download the [OSPI writer source](../ospi-writer.zip) and [MRAM preparation helper](../prepare_mram_programming.py), saving both in `$ALIF_WORK`. Check the helper's SHA256 with `shasum -a 256`; it must be:
-
-```output
-3aab6ca07ae2249609bcfc342c4aa2d17560d3fe99441f6cab2fef8c5bdd5614
-```
+The setup lesson applies the OSPI writer patch to your ExecuTorch checkout. Use that source and the shared helper from the patch package:
 
 ```bash
-unzip "$ALIF_WORK/ospi-writer.zip" -d "$ALIF_WORK"
-export RECOVERY_SOURCE="$ALIF_WORK/ospi-writer"
-export MRAM_HELPER="$ALIF_WORK/prepare_mram_programming.py"
+export RECOVERY_SOURCE="$EXECUTORCH_ROOT/zephyr/samples/alif-ospi-writer"
+export MRAM_HELPER="$CODE_EXAMPLES_PACKAGE/tools/prepare_mram_programming.py"
 west build \
   -d "$MOBILE_SAM_OUTPUT/build-ospi-writer" \
   -p always \

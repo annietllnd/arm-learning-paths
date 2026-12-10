@@ -9,7 +9,7 @@ layout: learningpathall
 
 Use an Apple silicon Mac with Python 3.12, CMake, Ninja, Git, and ripgrep installed. Install [Zephyr SDK 0.17.0](https://github.com/zephyrproject-rtos/sdk-ng/releases/tag/v0.17.0) for macOS on Arm, including the Arm toolchain. Set its location below.
 
-The upstream Silero example supplies the exporter and audio helpers. The downloadable application adds the E8 Zephyr target, on-board microphone capture, and display dashboard. It is a local port, so use the exact source and vendor revisions in this lesson when reproducing it.
+The upstream Silero example supplies the exporter and audio helpers. The application patch adds the E8 Zephyr target, on-board microphone capture, and display dashboard. It is a local port, so use the exact source and vendor revisions in this lesson when reproducing it.
 
 Choose a new workspace and define the paths used throughout this Learning Path:
 
@@ -26,43 +26,63 @@ export ZEPHYR_TOOLCHAIN_VARIANT=zephyr
 mkdir -p "$ALIF_WORK" "$SILERO_OUTPUT"
 ```
 
-## Get the model source and E8 application
+## Download the patch package and upstream sources
 
-Clone the pinned ExecuTorch source, including its build dependencies:
+Download the [patch package](https://gitlab.arm.com/learning-code-examples/code-examples/-/tree/489e2a0693f6159ea19cd46e9229c3b752389652/learning-paths/embedded-and-microcontrollers/alif-e8-executorch-examples). It contains the changes to apply locally, the importer, and a shared programming helper. `PATCH-MANIFEST.json` lists the upstream versions and every added or modified file.
+
+```bash
+export CODE_EXAMPLES_REVISION=489e2a0693f6159ea19cd46e9229c3b752389652
+export CODE_EXAMPLES_PATH=learning-paths/embedded-and-microcontrollers/alif-e8-executorch-examples
+export ADAFRUIT_GFX="$ALIF_WORK/Adafruit-GFX-Library"
+mkdir -p "$ALIF_WORK/code-examples"
+curl --fail --location \
+  "https://gitlab.arm.com/learning-code-examples/code-examples/-/archive/$CODE_EXAMPLES_REVISION/code-examples-$CODE_EXAMPLES_REVISION.tar.gz?path=$CODE_EXAMPLES_PATH" \
+  --output "$ALIF_WORK/code-examples.tar.gz"
+tar -xzf "$ALIF_WORK/code-examples.tar.gz" \
+  -C "$ALIF_WORK/code-examples" --strip-components=1
+export CODE_EXAMPLES_PACKAGE="$ALIF_WORK/code-examples/$CODE_EXAMPLES_PATH"
+```
+
+Clone each supplier repository at the matching revision:
 
 ```bash
 git clone https://github.com/pytorch/executorch.git "$EXECUTORCH_ROOT"
-git -C "$EXECUTORCH_ROOT" checkout --detach \
-  12dac4aa042b66a7229e8d7d3af2bdde8c9f262f
-git -C "$EXECUTORCH_ROOT" submodule update --init --recursive
-```
-
-Download the [E8 Silero application](../silero-alif-e8.zip) and save it as `$ALIF_WORK/silero-alif-e8.zip`. The archive contains source code for `zephyr/samples/silero-vad-ethosu`, the microphone and dashboard code, a separate `validation.conf`, license notices, and a README. It contains no model weights or audio.
-
-Check the archive hash, then extract it into the new checkout:
-
-```bash
-shasum -a 256 "$ALIF_WORK/silero-alif-e8.zip"
-unzip "$ALIF_WORK/silero-alif-e8.zip" -d "$EXECUTORCH_ROOT"
-test -f "$EXECUTORCH_ROOT/zephyr/samples/silero-vad-ethosu/src/main.cpp"
-```
-
-The expected SHA256 is `5c7abaa6b0594a0a75a6d9ce57c3e9fee1bae6e1c53ba246806f4f63e01a1164`.
-
-## Pin the vendor board support
-
-This application uses Alif's Zephyr fork and SDK. The board name and NPU configuration below belong to these revisions:
-
-```bash
+git -C "$EXECUTORCH_ROOT" checkout --detach 12dac4aa042b66a7229e8d7d3af2bdde8c9f262f
 git clone https://github.com/alifsemi/zephyr_alif.git "$ZEPHYR_BASE"
-git -C "$ZEPHYR_BASE" checkout --detach \
-  f002a4d8499c35fc70ec4d5324faa7b01c152c72
+git -C "$ZEPHYR_BASE" checkout --detach f002a4d8499c35fc70ec4d5324faa7b01c152c72
 git clone https://github.com/alifsemi/sdk-alif.git "$SDK_ALIF"
-git -C "$SDK_ALIF" checkout --detach \
-  1db82c9d0cc594e2b548a13699e8a4157e6dcd4c
+git -C "$SDK_ALIF" checkout --detach 1db82c9d0cc594e2b548a13699e8a4157e6dcd4c
+git clone https://github.com/adafruit/Adafruit-GFX-Library.git "$ADAFRUIT_GFX"
+git -C "$ADAFRUIT_GFX" checkout --detach 8cbe21c0a08d4d55af1784dd9411acd17fce2b76
 ```
 
-The selected target is `alif_e8_dk/ae822fa0e5597xx0/rtss_hp`: the Cortex-M55 HP core with an Ethos-U85-256. Do not substitute the HE target or an older sample's U55 configuration.
+Check the package hashes, upstream revisions, font source, and patch applicability before making local changes:
+
+```bash
+python3.12 "$CODE_EXAMPLES_PACKAGE/install_sources.py" silero \
+  --executorch-root "$EXECUTORCH_ROOT" \
+  --zephyr-base "$ZEPHYR_BASE" --sdk-alif "$SDK_ALIF" \
+  --adafruit-gfx "$ADAFRUIT_GFX"
+```
+
+The output ends with:
+
+```output
+No files changed. Repeat with --apply to install the source.
+```
+
+Apply the checked patches locally, then initialize the ExecuTorch submodules:
+
+```bash
+python3.12 "$CODE_EXAMPLES_PACKAGE/install_sources.py" silero \
+  --executorch-root "$EXECUTORCH_ROOT" \
+  --zephyr-base "$ZEPHYR_BASE" --sdk-alif "$SDK_ALIF" \
+  --adafruit-gfx "$ADAFRUIT_GFX" --apply
+git -C "$EXECUTORCH_ROOT" submodule update --init --recursive
+export MRAM_HELPER="$CODE_EXAMPLES_PACKAGE/tools/prepare_mram_programming.py"
+```
+
+The patches add the application to the ExecuTorch checkout and pin the vendor `west.yml` before `west update`. The importer generates the font header from the separate Adafruit checkout and retains its license in the application directory. It does not build or program firmware. Use fresh checkouts for another import.
 
 ## Install released Python dependencies
 
@@ -97,7 +117,7 @@ python -m pip freeze > "$SILERO_OUTPUT/python-requirements.txt"
 cd "$EXECUTORCH_ROOT"
 ```
 
-If resuming an existing workspace, verify its manifest instead of initializing it again. The pinned vendor manifest includes moving module references. Save the frozen manifest above with each build; the Zephyr and SDK commit pins alone do not lock every west project.
+If resuming an existing workspace, verify its manifest instead of initializing it again. The importer has already patched the vendor manifest to pin all 58 active projects. Save the resolved manifest above with each build.
 
 ## Prepare the board tools
 
